@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "execution/executor_context.h"
+#include "execution/execution_common.h"
 #include "execution/executors/abstract_executor.h"
 #include "execution/plans/seq_scan_plan.h"
 #include "execution/plans/topn_plan.h"
@@ -52,5 +53,17 @@ class TopNExecutor : public AbstractExecutor {
   const TopNPlanNode *plan_;
   /** The child executor from which tuples are obtained */
   std::unique_ptr<AbstractExecutor> child_executor_;
+
+  /** Comparator for ORDER BY semantics. */
+  TupleComparator cmp_;
+
+  /** Heap of top entries, with worst entry on top. */
+  std::vector<SortEntry> top_entries_;
+
+  /** Materialized sorted top tuples. */
+  std::vector<Tuple> output_tuples_;
+
+  /** Cursor into output_tuples_. */
+  size_t output_pos_{0};
 };
 }  // namespace bustub

@@ -44,7 +44,16 @@ class DeleteExecutor : public AbstractExecutor {
   /** The delete plan node to be executed */
   const DeletePlanNode *plan_;
 
+  /** Metadata identifying the table that should be deleted from */
+  const TableInfo *table_info_{nullptr};
+
+  /** Indexes on the target table */
+  std::vector<std::shared_ptr<IndexInfo>> table_indexes_;
+
   /** The child executor from which RIDs for deleted tuples are pulled */
   std::unique_ptr<AbstractExecutor> child_executor_;
+
+  /** Whether the delete result has already been produced */
+  bool done_{false};
 };
 }  // namespace bustub

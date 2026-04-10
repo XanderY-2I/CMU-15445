@@ -79,5 +79,11 @@ class WindowFunctionExecutor : public AbstractExecutor {
 
   /** The child executor from which tuples are obtained */
   std::unique_ptr<AbstractExecutor> child_executor_;
+
+  /** Materialized window-function output tuples. */
+  std::vector<Tuple> output_tuples_;
+
+  /** Cursor for output_tuples_. */
+  size_t output_pos_{0};
 };
 }  // namespace bustub

@@ -13,6 +13,12 @@
 #include "execution/executors/seq_scan_executor.h"
 #include "common/macros.h"
 
+#include "concurrency/transaction_manager.h"
+
+#include "execution/execution_common.h"
+
+#include "type/value_factory.h"
+
 namespace bustub {
 
 /**
@@ -21,11 +27,20 @@ namespace bustub {
  * @param plan The sequential scan plan to be executed
  */
 SeqScanExecutor::SeqScanExecutor(ExecutorContext *exec_ctx, const SeqScanPlanNode *plan) : AbstractExecutor(exec_ctx) {
-  UNIMPLEMENTED("TODO(P3): Add implementation.");
+  plan_ = plan;
+  auto table_info = exec_ctx_->GetCatalog()->GetTable(plan_->GetTableOid());
+  BUSTUB_ENSURE(table_info != nullptr, "seq scan target table does not exist");
+  table_info_ = table_info.get();
 }
 
 /** Initialize the sequential scan */
-void SeqScanExecutor::Init() { UNIMPLEMENTED("TODO(P3): Add implementation."); }
+void SeqScanExecutor::Init() {
+  auto *txn = exec_ctx_->GetTransaction();
+  if (txn->GetIsolationLevel() == IsolationLevel::SERIALIZABLE && plan_->filter_predicate_ != nullptr) {
+    txn->AppendScanPredicate(plan_->GetTableOid(), plan_->filter_predicate_);
+  }
+  iter_.emplace(table_info_->table_->MakeIterator());
+}
 
 /**
  * Yield the next tuple batch from the seq scan.
@@ -36,7 +51,39 @@ void SeqScanExecutor::Init() { UNIMPLEMENTED("TODO(P3): Add implementation."); }
  */
 auto SeqScanExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<bustub::RID> *rid_batch,
                            size_t batch_size) -> bool {
-  UNIMPLEMENTED("TODO(P3): Add implementation.");
+  tuple_batch->clear();
+  rid_batch->clear();
+
+  auto *predicate = plan_->filter_predicate_.get();
+  auto *txn = exec_ctx_->GetTransaction();
+  auto *txn_mgr = exec_ctx_->GetTransactionManager();
+  while (iter_.has_value() && !iter_->IsEnd() && tuple_batch->size() < batch_size) {
+    auto rid = iter_->GetRID();
+    auto [meta, tuple, undo_link] = GetTupleAndUndoLink(txn_mgr, table_info_->table_.get(), rid);
+    ++(*iter_);
+
+    auto undo_logs = CollectUndoLogs(rid, meta, tuple, undo_link, txn, txn_mgr);
+    if (!undo_logs.has_value()) {
+      continue;
+    }
+
+    auto visible_tuple = ReconstructTuple(&table_info_->schema_, tuple, meta, *undo_logs);
+    if (!visible_tuple.has_value()) {
+      continue;
+    }
+
+    if (predicate != nullptr) {
+      auto pred = predicate->Evaluate(&(*visible_tuple), GetOutputSchema());
+      if (pred.IsNull() || pred.CompareEquals(ValueFactory::GetBooleanValue(true)) != CmpBool::CmpTrue) {
+        continue;
+      }
+    }
+
+    tuple_batch->push_back(*visible_tuple);
+    rid_batch->push_back(rid);
+  }
+
+  return !tuple_batch->empty();
 }
 
 }  // namespace bustub

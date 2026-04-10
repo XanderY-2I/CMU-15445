@@ -15,9 +15,11 @@
 #include <memory>
 #include <vector>
 
+#include "catalog/catalog.h"
 #include "execution/executor_context.h"
 #include "execution/executors/abstract_executor.h"
 #include "execution/plans/nested_index_join_plan.h"
+#include "storage/index/b_plus_tree_index.h"
 #include "storage/table/tuple.h"
 
 namespace bustub {
@@ -41,5 +43,23 @@ class NestedIndexJoinExecutor : public AbstractExecutor {
  private:
   /** The nested index join plan node. */
   const NestedIndexJoinPlanNode *plan_;
+
+  /** Child executor for outer table tuples. */
+  std::unique_ptr<AbstractExecutor> child_executor_;
+
+  /** Inner table metadata. */
+  const TableInfo *inner_table_info_{nullptr};
+
+  /** Index metadata used for probing. */
+  const IndexInfo *index_info_{nullptr};
+
+  /** Concrete index type used in this project. */
+  BPlusTreeIndexForTwoIntegerColumn *tree_{nullptr};
+
+  /** Materialized joined output. */
+  std::vector<Tuple> output_tuples_;
+
+  /** Current output cursor. */
+  size_t output_pos_{0};
 };
 }  // namespace bustub

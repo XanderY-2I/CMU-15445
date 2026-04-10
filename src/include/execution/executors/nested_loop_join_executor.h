@@ -42,6 +42,36 @@ class NestedLoopJoinExecutor : public AbstractExecutor {
  private:
   /** The NestedLoopJoin plan node to be executed. */
   const NestedLoopJoinPlanNode *plan_;
+
+  /** Child executor for the left side of join. */
+  std::unique_ptr<AbstractExecutor> left_executor_;
+
+  /** Child executor for the right side of join. */
+  std::unique_ptr<AbstractExecutor> right_executor_;
+
+  /** Buffered left tuples from left executor. */
+  std::vector<Tuple> left_tuples_;
+
+  /** Current offset within buffered left tuples. */
+  size_t left_tuple_offset_{0};
+
+  /** Buffered right tuples from right executor. */
+  std::vector<Tuple> right_tuples_;
+
+  /** Current offset within buffered right tuples. */
+  size_t right_tuple_offset_{0};
+
+  /** The current left tuple being probed against the right side. */
+  Tuple current_left_tuple_;
+
+  /** Whether current_left_tuple_ is valid. */
+  bool has_current_left_tuple_{false};
+
+  /** Whether the right side has been exhausted for current_left_tuple_. */
+  bool right_exhausted_for_current_left_{false};
+
+  /** Whether current left tuple has produced at least one match. */
+  bool left_matched_{false};
 };
 
 }  // namespace bustub

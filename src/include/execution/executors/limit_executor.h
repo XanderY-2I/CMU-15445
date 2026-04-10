@@ -43,5 +43,17 @@ class LimitExecutor : public AbstractExecutor {
 
   /** The child executor from which tuples are obtained */
   std::unique_ptr<AbstractExecutor> child_executor_;
+
+  /** Number of tuples produced so far. */
+  size_t produced_{0};
+
+  /** Buffered child tuples. */
+  std::vector<Tuple> child_tuples_;
+
+  /** Buffered child RIDs. */
+  std::vector<RID> child_rids_;
+
+  /** Current offset within child_tuples_. */
+  size_t child_offset_{0};
 };
 }  // namespace bustub

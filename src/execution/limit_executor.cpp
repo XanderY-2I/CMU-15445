@@ -23,12 +23,16 @@ namespace bustub {
  */
 LimitExecutor::LimitExecutor(ExecutorContext *exec_ctx, const LimitPlanNode *plan,
                              std::unique_ptr<AbstractExecutor> &&child_executor)
-    : AbstractExecutor(exec_ctx) {
-  UNIMPLEMENTED("TODO(P3): Add implementation.");
-}
+    : AbstractExecutor(exec_ctx), plan_(plan), child_executor_(std::move(child_executor)) {}
 
 /** Initialize the limit */
-void LimitExecutor::Init() { UNIMPLEMENTED("TODO(P3): Add implementation."); }
+void LimitExecutor::Init() {
+  child_executor_->Init();
+  produced_ = 0;
+  child_offset_ = 0;
+  child_tuples_.clear();
+  child_rids_.clear();
+}
 
 /**
  * Yield the next tuple batch from the limit.
@@ -39,7 +43,30 @@ void LimitExecutor::Init() { UNIMPLEMENTED("TODO(P3): Add implementation."); }
  */
 auto LimitExecutor::Next(std::vector<bustub::Tuple> *tuple_batch, std::vector<bustub::RID> *rid_batch,
                          size_t batch_size) -> bool {
-  UNIMPLEMENTED("TODO(P3): Add implementation.");
+  tuple_batch->clear();
+  rid_batch->clear();
+
+  if (produced_ >= plan_->GetLimit()) {
+    return false;
+  }
+
+  while (tuple_batch->size() < batch_size && produced_ < plan_->GetLimit()) {
+    if (child_offset_ >= child_tuples_.size()) {
+      if (!child_executor_->Next(&child_tuples_, &child_rids_, BUSTUB_BATCH_SIZE)) {
+        break;
+      }
+      child_offset_ = 0;
+    }
+
+    while (child_offset_ < child_tuples_.size() && tuple_batch->size() < batch_size && produced_ < plan_->GetLimit()) {
+      tuple_batch->push_back(child_tuples_[child_offset_]);
+      rid_batch->push_back(child_rids_[child_offset_]);
+      child_offset_ += 1;
+      produced_ += 1;
+    }
+  }
+
+  return !tuple_batch->empty();
 }
 
 }  // namespace bustub

@@ -63,6 +63,15 @@ class BPlusTreeInternalPage : public BPlusTreePage {
   auto ValueIndex(const ValueType &value) const -> int;
 
   auto ValueAt(int index) const -> ValueType;
+  void SetValueAt(int index, const ValueType &value);
+
+  auto LowerBound(const KeyType &key, const KeyComparator &comparator) const -> int;
+
+  auto UpperBound(const KeyType &key, const KeyComparator &comparator) const -> int;
+
+  void InsertAt(int index, const KeyType &key, const ValueType &value);
+
+  void RemoveAt(int index);
 
   /**
    * @brief For test only, return a string representing all keys in

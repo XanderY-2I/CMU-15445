@@ -48,7 +48,13 @@ class UpdateExecutor : public AbstractExecutor {
   /** Metadata identifying the table that should be updated */
   const TableInfo *table_info_;
 
+  /** Indexes on the target table */
+  std::vector<std::shared_ptr<IndexInfo>> table_indexes_;
+
   /** The child executor to obtain value from */
   std::unique_ptr<AbstractExecutor> child_executor_;
+
+  /** Whether the update result has already been produced */
+  bool done_{false};
 };
 }  // namespace bustub

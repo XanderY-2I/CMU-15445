@@ -42,6 +42,18 @@ class InsertExecutor : public AbstractExecutor {
  private:
   /** The insert plan node to be executed*/
   const InsertPlanNode *plan_;
+
+  /** Metadata identifying the table that should be inserted into */
+  const TableInfo *table_info_{nullptr};
+
+  /** Indexes on the target table */
+  std::vector<std::shared_ptr<IndexInfo>> table_indexes_;
+
+  /** The child executor from which inserted tuples are pulled */
+  std::unique_ptr<AbstractExecutor> child_executor_;
+
+  /** Whether the insert result has already been produced */
+  bool done_{false};
 };
 
 }  // namespace bustub

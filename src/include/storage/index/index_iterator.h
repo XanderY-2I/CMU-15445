@@ -31,6 +31,7 @@ class IndexIterator {
  public:
   // you may define your own constructor based on your member variables
   IndexIterator();
+  IndexIterator(std::shared_ptr<TracedBufferPoolManager> bpm, std::optional<ReadPageGuard> guard, int index);
   ~IndexIterator();  // NOLINT
 
   auto IsEnd() -> bool;
@@ -39,12 +40,19 @@ class IndexIterator {
 
   auto operator++() -> IndexIterator &;
 
-  auto operator==(const IndexIterator &itr) const -> bool { UNIMPLEMENTED("TODO(P2): Add implementation."); }
+  auto operator==(const IndexIterator &itr) const -> bool;
 
-  auto operator!=(const IndexIterator &itr) const -> bool { UNIMPLEMENTED("TODO(P2): Add implementation."); }
+  auto operator!=(const IndexIterator &itr) const -> bool;
 
  private:
   // add your own private member variables here
+  auto SkipDeleted() -> void;
+
+  std::shared_ptr<TracedBufferPoolManager> bpm_;
+  std::optional<ReadPageGuard> guard_;
+  int index_{0};
+  KeyType key_cache_{};
+  ValueType value_cache_{};
 };
 
 }  // namespace bustub

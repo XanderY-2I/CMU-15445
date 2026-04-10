@@ -13,8 +13,10 @@
 #pragma once
 
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
+#include "common/util/hash_util.h"
 #include "execution/executor_context.h"
 #include "execution/executors/abstract_executor.h"
 #include "execution/plans/hash_join_plan.h"
@@ -39,8 +41,51 @@ class HashJoinExecutor : public AbstractExecutor {
   auto GetOutputSchema() const -> const Schema & override { return plan_->OutputSchema(); };
 
  private:
+  struct JoinKey {
+    std::vector<Value> vals_;
+
+    auto operator==(const JoinKey &other) const -> bool {
+      if (vals_.size() != other.vals_.size()) {
+        return false;
+      }
+      for (size_t i = 0; i < vals_.size(); i++) {
+        if (vals_[i].IsNull() || other.vals_[i].IsNull()) {
+          return false;
+        }
+        if (vals_[i].CompareEquals(other.vals_[i]) != CmpBool::CmpTrue) {
+          return false;
+        }
+      }
+      return true;
+    }
+  };
+
+  struct JoinKeyHash {
+    auto operator()(const JoinKey &key) const -> std::size_t {
+      size_t hash = 0;
+      for (const auto &val : key.vals_) {
+        if (!val.IsNull()) {
+          hash = HashUtil::CombineHashes(hash, HashUtil::HashValue(&val));
+        }
+      }
+      return hash;
+    }
+  };
+
   /** The HashJoin plan node to be executed. */
   const HashJoinPlanNode *plan_;
+
+  /** Left child executor. */
+  std::unique_ptr<AbstractExecutor> left_child_;
+
+  /** Right child executor. */
+  std::unique_ptr<AbstractExecutor> right_child_;
+
+  /** Materialized hash join output tuples. */
+  std::vector<Tuple> output_tuples_;
+
+  /** Output cursor. */
+  size_t output_pos_{0};
 };
 
 }  // namespace bustub

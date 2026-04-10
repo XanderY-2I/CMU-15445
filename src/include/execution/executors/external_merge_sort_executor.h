@@ -49,47 +49,89 @@ class MergeSortRun {
      * Advance the iterator to the next tuple. If the current sort page is exhausted, move to the
      * next sort page.
      */
-    auto operator++() -> Iterator & { UNIMPLEMENTED("TODO(P3): Add implementation."); }
+    auto operator++() -> Iterator & {
+      if (is_end_) {
+        return *this;
+      }
+
+      tuple_idx_ += 1;
+      while (page_idx_ < run_->pages_.size()) {
+        auto page_guard = run_->bpm_->ReadPage(run_->pages_[page_idx_]);
+        auto page = page_guard.As<IntermediateResultPage>();
+        if (tuple_idx_ < page->GetTupleCount()) {
+          return *this;
+        }
+        page_idx_ += 1;
+        tuple_idx_ = 0;
+      }
+
+      is_end_ = true;
+      return *this;
+    }
 
     /**
      * Dereference the iterator to get the current tuple in the sorted run that the iterator is
      * pointing to.
      */
-    auto operator*() -> Tuple { UNIMPLEMENTED("TODO(P3): Add implementation."); }
+    auto operator*() -> Tuple {
+      BUSTUB_ENSURE(!is_end_, "Cannot dereference end iterator");
+      BUSTUB_ENSURE(page_idx_ < run_->pages_.size(), "Iterator page index out of range");
+      auto page_guard = run_->bpm_->ReadPage(run_->pages_[page_idx_]);
+      auto page = page_guard.As<IntermediateResultPage>();
+      BUSTUB_ENSURE(tuple_idx_ < page->GetTupleCount(), "Iterator tuple index out of range");
+      return page->GetTuple(tuple_idx_);
+    }
 
     /**
      * Checks whether two iterators are pointing to the same tuple in the same sorted run.
      */
-    auto operator==(const Iterator &other) const -> bool { UNIMPLEMENTED("TODO(P3): Add implementation."); }
+    auto operator==(const Iterator &other) const -> bool {
+      return run_ == other.run_ && is_end_ == other.is_end_ && page_idx_ == other.page_idx_ &&
+             tuple_idx_ == other.tuple_idx_;
+    }
 
     /**
      * Checks whether two iterators are pointing to different tuples in a sorted run or iterating
      * on different sorted runs.
      */
-    auto operator!=(const Iterator &other) const -> bool { UNIMPLEMENTED("TODO(P3): Add implementation."); }
+    auto operator!=(const Iterator &other) const -> bool { return !(*this == other); }
 
    private:
     explicit Iterator(const MergeSortRun *run) : run_(run) {}
 
-    /** The sorted run that the iterator is iterating on. */
-    [[maybe_unused]] const MergeSortRun *run_;
+    Iterator(const MergeSortRun *run, size_t page_idx, uint32_t tuple_idx, bool is_end)
+        : run_(run), page_idx_(page_idx), tuple_idx_(tuple_idx), is_end_(is_end) {}
 
-    /**
-     * TODO(P3): Add your own private members here. You may want something to record your current
-     * position in the sorted run. Also feel free to add additional constructors to initialize
-     * your private members.
-     */
+    /** The sorted run that the iterator is iterating on. */
+    [[maybe_unused]] const MergeSortRun *run_{nullptr};
+    size_t page_idx_{0};
+    uint32_t tuple_idx_{0};
+    bool is_end_{true};
   };
 
   /**
    * Get an iterator pointing to the beginning of the sorted run, i.e. the first tuple.
    */
-  auto Begin() -> Iterator { UNIMPLEMENTED("TODO(P3): Add implementation."); }
+  auto Begin() -> Iterator {
+    if (pages_.empty()) {
+      return End();
+    }
+
+    for (size_t page_idx = 0; page_idx < pages_.size(); page_idx++) {
+      auto page_guard = bpm_->ReadPage(pages_[page_idx]);
+      auto page = page_guard.As<IntermediateResultPage>();
+      if (page->GetTupleCount() > 0) {
+        return Iterator(this, page_idx, 0, false);
+      }
+    }
+
+    return End();
+  }
 
   /**
    * Get an iterator pointing to the end of the sorted run, i.e. the position after the last tuple.
    */
-  auto End() -> Iterator { UNIMPLEMENTED("TODO(P3): Add implementation."); }
+  auto End() -> Iterator { return Iterator(this, pages_.size(), 0, true); }
 
  private:
   /** The page IDs of the sort pages that store the sorted tuples. */
@@ -124,10 +166,17 @@ class ExternalMergeSortExecutor : public AbstractExecutor {
   /** The sort plan node to be executed */
   const SortPlanNode *plan_;
 
+  /** Child executor from which tuples are obtained. */
+  std::unique_ptr<AbstractExecutor> child_executor_;
+
   /** Compares tuples based on the order-bys */
   TupleComparator cmp_;
 
-  /** TODO(P3): You will want to add your own private members here. */
+  /** Materialized sorted tuples. */
+  std::vector<Tuple> sorted_tuples_;
+
+  /** Current output cursor. */
+  size_t cursor_{0};
 };
 
 }  // namespace bustub

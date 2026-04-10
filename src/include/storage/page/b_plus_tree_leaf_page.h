@@ -73,6 +73,20 @@ class BPlusTreeLeafPage : public BPlusTreePage {
   auto GetNextPageId() const -> page_id_t;
   void SetNextPageId(page_id_t next_page_id);
   auto KeyAt(int index) const -> KeyType;
+  void SetKeyAt(int index, const KeyType &key);
+  auto ValueAt(int index) const -> ValueType;
+  void SetValueAt(int index, const ValueType &value);
+
+  auto LowerBound(const KeyType &key, const KeyComparator &comparator) const -> int;
+  auto IsTombstonedIndex(int index) const -> bool;
+  auto ClearTombstoneAtIndex(int index) -> bool;
+
+  void InsertAt(int index, const KeyType &key, const ValueType &value);
+  auto DeleteAt(int index) -> bool;
+  void ApplyAllTombstones();
+  void AppendTombstonesFrom(const std::vector<size_t> &tomb_indexes);
+  auto GetTombstoneIndexes() const -> std::vector<size_t>;
+  void ResetTombstoneIndexes(const std::vector<size_t> &tomb_indexes);
 
   /**
    * @brief for test only return a string representing all keys in
